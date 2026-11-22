@@ -1,0 +1,4 @@
+product_id,name,unit,unit_price,current_stock,pack_size,budget
+P1,Mi instan,bungkus,3000,10,5,150000
+P2,Minyak goreng 1 L,botol,17000,25,5,200000
+P3,Gula pasir 1 kg,kg,16000,2,5,160000
