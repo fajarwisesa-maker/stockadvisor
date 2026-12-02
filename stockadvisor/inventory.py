@@ -37,17 +37,20 @@ def generate_candidates(current_stock, d_high, step=config.DEFAULT_PACK_SIZE):
 
     Example: generate_candidates(10, 49, 5) -> [0, 5, 10, ..., 40]
     """
-    raise NotImplementedError("Member 3: implement generate_candidates")
+    if current_stock < 0 or step < 1:
+        raise ValueError("current_stock must be >= 0 and step >= 1")
+    q_max = max(step, math.ceil((d_high - current_stock) / step) * step)
+    return list(range(0, q_max + 1, step))
 
 
 def expected_shortage(position, d_low, d_high, p_low, p_high):
     """ES = p_low * max(0, d_low - position) + p_high * max(0, d_high - position)."""
-    raise NotImplementedError("Member 3: implement expected_shortage")
+    return p_low * max(0, d_low - position) + p_high * max(0, d_high - position)
 
 
 def expected_excess(position, d_low, d_high, p_low, p_high):
     """EX = p_low * max(0, position - d_low) + p_high * max(0, position - d_high)."""
-    raise NotImplementedError("Member 3: implement expected_excess")
+    return p_low * max(0, position - d_low) + p_high * max(0, position - d_high)
 
 
 def evaluate_candidates(candidates, current_stock, unit_price, budget, levels, probs):
@@ -69,7 +72,18 @@ def evaluate_candidates(candidates, current_stock, unit_price, budget, levels, p
     Raises:
         ValueError: current_stock < 0, unit_price <= 0, budget < 0.
     """
-    raise NotImplementedError("Member 3: implement evaluate_candidates")
+    if current_stock < 0 or unit_price <= 0 or budget < 0:
+        raise ValueError("stock and budget must be >= 0, unit_price must be > 0")
 
+    d_low, d_high = levels["d_low"], levels["d_high"]
+    p_low, p_high = probs["low"], probs["high"]
 
-_ = (math, pd)  # remove once used
+    df = pd.DataFrame({config.COL_Q: candidates})
+    df[config.COL_POSITION] = current_stock + df[config.COL_Q]
+    df[config.COL_COST] = df[config.COL_Q] * unit_price
+    df[config.COL_SHORTAGE] = df[config.COL_POSITION].apply(
+        lambda pos: expected_shortage(pos, d_low, d_high, p_low, p_high))
+    df[config.COL_EXCESS] = df[config.COL_POSITION].apply(
+        lambda pos: expected_excess(pos, d_low, d_high, p_low, p_high))
+    df[config.COL_FEASIBLE] = df[config.COL_COST] <= budget
+    return df

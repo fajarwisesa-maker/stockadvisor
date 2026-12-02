@@ -44,7 +44,20 @@ def demand_levels(baseline):
     Example: demand_levels([30, 48, 35, 52, 33, 50, 36, 47])
         -> {"median": 41.5, "d_low": 34, "d_high": 49}
     """
-    raise NotImplementedError("Member 3: implement demand_levels")
+    if len(baseline) == 0:
+        raise ValueError("baseline is empty")
+
+    m = float(median(baseline))
+    sepi = [x for x in baseline if x <= m]
+    ramai = [x for x in baseline if x > m]
+
+    if len(ramai) == 0:
+        v = round_half_up(m)
+        return {"median": m, "d_low": v, "d_high": v}
+
+    d_low = round_half_up(sum(sepi) / len(sepi))
+    d_high = round_half_up(sum(ramai) / len(ramai))
+    return {"median": m, "d_low": d_low, "d_high": d_high}
 
 
 def scenario_probs(p_high):
@@ -53,7 +66,6 @@ def scenario_probs(p_high):
     Raises:
         ValueError: p_high outside [0, 1].
     """
-    raise NotImplementedError("Member 3: implement scenario_probs")
-
-
-_ = median  # remove once used
+    if p_high < 0 or p_high > 1:
+        raise ValueError("p_high must be between 0 and 1")
+    return {"low": 1 - p_high, "high": p_high}
