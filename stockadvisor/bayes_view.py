@@ -73,7 +73,7 @@ def render_bayes_view(weekly_sales, prior=config.DEFAULT_PRIOR_HIGH,
         st.subheader("Belief before vs after evidence")
         df_belief = pd.DataFrame(
             {"P(busy)": [prior, posterior]},
-            index=["Prior (before)", "Posterior (after)"])
+                        index=["1. Prior (before)", "2. Posterior (after)"])
         st.bar_chart(df_belief)
 
     # 4) Likelihood bukti yang teramati + sensitivitas terhadap prior
@@ -86,14 +86,14 @@ def render_bayes_view(weekly_sales, prior=config.DEFAULT_PRIOR_HIGH,
         st.bar_chart(df_lik)
     with right:
         st.subheader("What if the prior were different?")
-        prior_values = [i / 20 for i in range(1, 20)]  # 0.05 ... 0.95
+        prior_pct = list(range(5, 100, 5))  # 5% ... 95%
         kurva = {}
         for kelas in config.EVIDENCE_CLASSES:
             kurva[f"evidence = {kelas}"] = [
-                bayesian_model.posterior_high(p, kelas, likelihoods)["posterior"]
-                for p in prior_values]
-        df_sens = pd.DataFrame(kurva, index=prior_values)
-        df_sens.index.name = "prior P(busy)"
+                bayesian_model.posterior_high(p / 100, kelas, likelihoods)["posterior"]
+                for p in prior_pct]
+        df_sens = pd.DataFrame(kurva, index=prior_pct)
+        df_sens.index.name = "prior P(busy) in %"
         st.line_chart(df_sens)
 
     # 5) Langkah hitung supaya bisa dijelaskan ke dosen
