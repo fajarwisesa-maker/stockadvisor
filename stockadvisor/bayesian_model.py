@@ -58,8 +58,20 @@ def classify_evidence(baseline, latest, low_ratio=config.LOW_RATIO,
         classify_evidence([30, 48, 35, 52, 33, 50, 36, 47], 55)
         -> median 41.5, ratio 1.325..., class "high"
     """
-    raise NotImplementedError("Member 2: implement classify_evidence")
-
+    m = float(median(baseline))
+    if m == 0:
+        return {"baseline_median": m, "latest": latest, "ratio": None,
+                "class": config.EVIDENCE_NORMAL,
+                "warning": "no sales history; recommendation uses prior only"}
+    ratio = latest / m
+    if ratio < low_ratio:
+        kelas = config.EVIDENCE_LOW
+    elif ratio > high_ratio:
+        kelas = config.EVIDENCE_HIGH
+    else:
+        kelas = config.EVIDENCE_NORMAL
+    return {"baseline_median": m, "latest": latest, "ratio": ratio,
+            "class": kelas, "warning": None}
 
 def posterior_high(prior, evidence, likelihoods=config.DEFAULT_LIKELIHOODS):
     """Apply Bayes' theorem for the two states H (high) and L (low).
@@ -84,8 +96,20 @@ def posterior_high(prior, evidence, likelihoods=config.DEFAULT_LIKELIHOODS):
 
     Example: posterior_high(0.5, "high") -> posterior 0.30 / 0.375 = 0.8
     """
-    raise NotImplementedError("Member 2: implement posterior_high")
+    if not (0 < prior < 1):
+        raise ValueError("prior must be between 0 and 1 (not 0 or 1)")
+    if evidence not in config.EVIDENCE_CLASSES:
+        raise ValueError(f"unknown evidence class: {evidence!r}")
+    for row in likelihoods.values():
+        if abs(sum(row.values()) - 1) > 1e-9:
+            raise ValueError("each likelihood row must sum to 1")
 
+    lik_high = likelihoods[config.STATE_HIGH][evidence]
+    lik_low = likelihoods[config.STATE_LOW][evidence]
+    p_evidence = lik_high * prior + lik_low * (1 - prior)
+    posterior = lik_high * prior / p_evidence
+    return {"prior": prior, "lik_high": lik_high, "lik_low": lik_low,
+            "p_evidence": p_evidence, "posterior": posterior}
 
 # ---------------------------------------------------------------------------
 # STRETCH GOAL (only after the Day 12 milestone passes)
@@ -99,7 +123,3 @@ def estimate_likelihoods(weekly_sales, low_ratio=config.LOW_RATIO,
     otherwise return config.DEFAULT_LIKELIHOODS.
     """
     raise NotImplementedError("Stretch goal (Member 2)")
-
-
-# `median` is imported for you; remove this line once you use it.
-_ = median
