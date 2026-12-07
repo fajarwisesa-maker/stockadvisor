@@ -132,6 +132,9 @@ def recommend(product_input, params=None):
     warnings = []
     if ev.get("warning"):
         warnings.append(ev["warning"])
+        
+    if demand["d_high"] == 0:
+        warnings.append("Demand history is zero; the recommendation is 0.")
 
     if budget == 0:
         if unconstrained_q > 0:
@@ -162,6 +165,7 @@ def recommend(product_input, params=None):
 
     result = {
         "product_name": product_name,
+        "budget": budget,
         "evidence": ev,
         "bayes": bayes,
         "demand": demand,

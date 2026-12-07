@@ -1,28 +1,65 @@
-"""Plain-language explanation of a recommendation.
+"""Plain-language explanation of a recommendation."""
 
-Owner: Member 6. Tests: tests/test_explanations.py
-
-Reference note: Iris notebook cell 37 ends with the markdown "explanation????"
--- the explanation was never written. Every StockAdvisor recommendation must
-come with one.
-"""
+import config
 
 
 def explain(result):
-    """Turn the dict returned by pipeline.recommend() into 3-5 short sentences.
+    """Turn a recommendation result into short, verifiable sentences.
 
-    Must mention (with the real numbers):
-        1. last week's sales vs the usual (median) and the evidence class;
-        2. the posterior P(high demand) as a percentage;
-        3. the recommended quantity, the resulting stock position, expected
-           shortage, expected leftover (excess) and cost vs budget;
-        4. if a budget warning exists, that the budget limited the choice.
-
-    Example sentence:
-        "Last week (55) was 33% above your usual 41.5, so high demand is
-         likely (80%)."
-
-    NEVER raises: if a key is missing, return a generic sentence instead.
-    Returns: list[str]
+    The function is deliberately tolerant of incomplete result dictionaries so
+    the UI can still show a useful fallback instead of crashing.
     """
-    raise NotImplementedError("Member 6: implement explain")
+    try:
+        evidence = result["evidence"]
+        bayes = result["bayes"]
+        row = result["recommended_row"]
+        quantity = result["recommended_q"]
+
+        median_sales = float(evidence["baseline_median"])
+        latest = evidence["latest"]
+        ratio = evidence.get("ratio")
+        posterior = float(bayes["posterior"])
+        position = row[config.COL_POSITION]
+        shortage = float(row[config.COL_SHORTAGE])
+        excess = float(row[config.COL_EXCESS])
+        cost = float(row[config.COL_COST])
+        budget = float(result.get("budget", 0))
+
+        if ratio is None:
+            comparison = (
+                f"Last week's sales ({latest}) are being compared with a "
+                "baseline that has no recorded sales."
+            )
+        else:
+            change_percent = (float(ratio) - 1) * 100
+            comparison = (
+                f"Last week, {latest} units were sold, "
+                f"{abs(change_percent):.0f}% "
+                f"{'above' if change_percent >= 0 else 'below'} the usual "
+                f"sales level ({median_sales:g}); the evidence is "
+                f"{evidence['class']}."
+            )
+
+        sentences = [
+            comparison,
+            f"The probability of high demand next week is {posterior:.0%}.",
+            (
+                f"Recommendation: buy {quantity} units, bringing stock to "
+                f"{position:g}; expected shortage is {shortage:.1f} units "
+                f"and expected excess is {excess:.1f} units."
+            ),
+            (
+                f"The purchase costs Rp{cost:,.0f} from a budget of "
+                f"Rp{budget:,.0f}."
+            ),
+        ]
+
+        if any("budget" in str(warning).lower()
+               for warning in result.get("warnings", [])):
+            sentences.append(
+                "The budget limits the order quantity available."
+            )
+
+        return sentences[:5]
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return ["An explanation is not available for this result."]

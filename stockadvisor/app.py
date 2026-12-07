@@ -1,5 +1,4 @@
 """
-StockAdvisor Streamlit interface. Run: streamlit run app.py
 
 Owner: Member 5.
 
@@ -425,7 +424,6 @@ def _load_sample_data():
     products = data_io.load_products(PRODUCTS_CSV)
     sales = data_io.load_sales(SALES_CSV)
     return products, sales
-
 
 def _set_inputs_from_dict(inp, reset_advanced=False):
     """Populate session_state input widgets from a product_input-style dict."""
