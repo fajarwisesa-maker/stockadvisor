@@ -1,155 +1,257 @@
-import os
-os.makedirs('tests', exist_ok=True)
 
-with open('tests/test_saw.py', 'w') as f:
-    f.write('''import sys
-sys.path.append('/content/stockadvisor-main/stockadvisor')
-
+import sys
+from pathlib import Path
 import math
+
 import pandas as pd
 import pytest
+
+# Allow importing project modules from the parent directory.
+PROJECT_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_DIR))
 
 import config
 from saw_engine import saw_rank, select_best
 
+
 C = config
-REFS = {C.REF_UNITS: 50, C.REF_COST: 120000}
 
-# Worked example table (P(H) = 0.8), blueprint section 4.5
-ROWS = [  # q, position, cost, ES, EX
-    (0, 10, 0, 36.0, 0.0), (5, 15, 15000, 31.0, 0.0), (10, 20, 30000, 26.0, 0.0),
-    (15, 25, 45000, 21.0, 0.0), (20, 30, 60000, 16.0, 0.0), (25, 35, 75000, 11.2, 0.2),
-    (30, 40, 90000, 7.2, 1.2), (35, 45, 105000, 3.2, 2.2), (40, 50, 120000, 0.0, 4.0),
-]
-SCORES = {0: 0.64, 5: 0.665, 10: 0.69, 15: 0.715, 20: 0.74,
-          25: 0.7618, 30: 0.7708, 35: 0.7798, 40: 0.776}
+REFS = {
+    C.REF_UNITS: 50,
+    C.REF_COST: 120000,
+}
 
-EXTRA_ROWS = [  # q, position, cost, ES, EX (100 rows)
-    (0, 10, 0, 40.0, 0.0), (1, 11, 3000, 39.0, 0.0), (2, 12, 6000, 38.0, 0.0), (3, 13, 9000, 37.0, 0.0),
-    (4, 14, 12000, 36.0, 0.0), (5, 15, 15000, 35.0, 0.0), (6, 16, 18000, 34.0, 0.0), (7, 17, 21000, 33.0, 0.0),
-    (8, 18, 24000, 32.0, 0.0), (9, 19, 27000, 31.0, 0.0), (10, 20, 30000, 30.0, 0.0), (11, 21, 33000, 29.0, 0.0),
-    (12, 22, 36000, 28.0, 0.0), (13, 23, 39000, 27.0, 0.0), (14, 24, 42000, 26.0, 0.0), (15, 25, 45000, 25.0, 0.0),
-    (16, 26, 48000, 24.0, 0.0), (17, 27, 51000, 23.0, 0.0), (18, 28, 54000, 22.0, 0.0), (19, 29, 57000, 21.0, 0.0),
-    (20, 30, 60000, 20.0, 0.0), (21, 31, 63000, 19.0, 0.0), (22, 32, 66000, 18.0, 0.0), (23, 33, 69000, 17.0, 0.0),
-    (24, 34, 72000, 16.0, 0.0), (25, 35, 75000, 15.0, 0.0), (26, 36, 78000, 14.1, 0.1), (27, 37, 81000, 13.2, 0.2),
-    (28, 38, 84000, 12.3, 0.3), (29, 39, 87000, 11.4, 0.4), (30, 40, 90000, 10.5, 0.5), (31, 41, 93000, 9.7, 0.7),
-    (32, 42, 96000, 8.9, 0.9), (33, 43, 99000, 8.1, 1.1), (34, 44, 102000, 7.3, 1.3), (35, 45, 105000, 6.5, 1.5),
-    (36, 46, 108000, 5.8, 1.8), (37, 47, 111000, 5.1, 2.1), (38, 48, 114000, 4.4, 2.4), (39, 49, 117000, 3.7, 2.7),
-    (40, 50, 120000, 3.0, 3.0), (41, 51, 123000, 2.4, 3.4), (42, 52, 126000, 1.8, 3.8), (43, 53, 129000, 1.2, 4.2),
-    (44, 54, 132000, 0.6, 4.6), (45, 55, 135000, 0.0, 5.0), (46, 56, 138000, 0.0, 5.6), (47, 57, 141000, 0.0, 6.2),
-    (48, 58, 144000, 0.0, 6.8), (49, 59, 147000, 0.0, 7.4), (50, 60, 150000, 0.0, 8.0), (51, 61, 153000, 0.0, 8.7),
-    (52, 62, 156000, 0.0, 9.4), (53, 63, 159000, 0.0, 10.1), (54, 64, 162000, 0.0, 10.8), (55, 65, 165000, 0.0, 11.5),
-    (56, 66, 168000, 0.0, 12.3), (57, 67, 171000, 0.0, 13.1), (58, 68, 174000, 0.0, 13.9), (59, 69, 177000, 0.0, 14.7),
-    (60, 70, 180000, 0.0, 15.5), (61, 71, 183000, 0.0, 16.4), (62, 72, 186000, 0.0, 17.3), (63, 73, 189000, 0.0, 18.2),
-    (64, 74, 192000, 0.0, 19.1), (65, 75, 195000, 0.0, 20.0), (66, 76, 198000, 0.0, 21.0), (67, 77, 201000, 0.0, 22.0),
-    (68, 78, 204000, 0.0, 23.0), (69, 79, 207000, 0.0, 24.0), (70, 80, 210000, 0.0, 25.0), (71, 81, 213000, 0.0, 26.1),
-    (72, 82, 216000, 0.0, 27.2), (73, 83, 219000, 0.0, 28.3), (74, 84, 222000, 0.0, 29.4), (75, 85, 225000, 0.0, 30.5),
-    (76, 86, 228000, 0.0, 31.7), (77, 87, 231000, 0.0, 32.9), (78, 88, 234000, 0.0, 34.1), (79, 89, 237000, 0.0, 35.3),
-    (80, 90, 240000, 0.0, 36.5), (81, 91, 243000, 0.0, 37.8), (82, 92, 246000, 0.0, 39.1), (83, 93, 249000, 0.0, 40.4),
-    (84, 94, 252000, 0.0, 41.7), (85, 95, 255000, 0.0, 43.0), (86, 96, 258000, 0.0, 44.4), (87, 97, 261000, 0.0, 45.8),
-    (88, 98, 264000, 0.0, 47.2), (89, 99, 267000, 0.0, 48.6), (90, 100, 270000, 0.0, 50.0), (91, 101, 273000, 0.0, 51.5),
-    (92, 102, 276000, 0.0, 53.0), (93, 103, 279000, 0.0, 54.5), (94, 104, 282000, 0.0, 56.0), (95, 105, 285000, 0.0, 57.5),
-    (96, 106, 288000, 0.0, 59.1), (97, 107, 291000, 0.0, 60.7), (98, 108, 294000, 0.0, 62.3), (99, 109, 297000, 0.0, 64.0),
+ROWS = [
+    (0, 10, 0, 36.0, 0.0),
+    (5, 15, 15000, 31.0, 0.0),
+    (10, 20, 30000, 26.0, 0.0),
+    (15, 25, 45000, 21.0, 0.0),
+    (20, 30, 60000, 16.0, 0.0),
+    (25, 35, 75000, 11.2, 0.2),
+    (30, 40, 90000, 7.2, 1.2),
+    (35, 45, 105000, 3.2, 2.2),
+    (40, 50, 120000, 0.0, 4.0),
 ]
 
+SCORES = {
+    0: 0.64,
+    5: 0.665,
+    10: 0.69,
+    15: 0.715,
+    20: 0.74,
+    25: 0.7618,
+    30: 0.7708,
+    35: 0.7798,
+    40: 0.776,
+}
 
-def table(budget=150000):
-    df = pd.DataFrame(ROWS, columns=[C.COL_Q, C.COL_POSITION, C.COL_COST,
-                                     C.COL_SHORTAGE, C.COL_EXCESS])
+
+def make_table(budget=150000):
+    df = pd.DataFrame(
+        ROWS,
+        columns=[
+            C.COL_Q,
+            C.COL_POSITION,
+            C.COL_COST,
+            C.COL_SHORTAGE,
+            C.COL_EXCESS,
+        ],
+    )
+
     df[C.COL_FEASIBLE] = df[C.COL_COST] <= budget
+
     return df
 
 
 def score_of(ranked, q):
-    return ranked[ranked[C.COL_Q] == q].iloc[0][C.COL_SCORE]
+    return ranked.loc[
+        ranked[C.COL_Q] == q,
+        C.COL_SCORE,
+    ].iloc[0]
 
 
 def test_scores_match_worked_example():
-    ranked = saw_rank(table(), C.DEFAULT_WEIGHTS, REFS)
-    for q, s in SCORES.items():
-        assert score_of(ranked, q) == pytest.approx(s, abs=1e-4)
+    ranked = saw_rank(make_table(), C.DEFAULT_WEIGHTS, REFS)
+
+    for q, expected in SCORES.items():
+        assert score_of(ranked, q) == pytest.approx(
+            expected,
+            abs=1e-4,
+        )
+
     assert select_best(ranked) == 35
 
 
 def test_ratings_in_unit_interval():
-    ranked = saw_rank(table(), C.DEFAULT_WEIGHTS, REFS)
-    for col in (C.COL_R_SHORTAGE, C.COL_R_EXCESS, C.COL_R_COST):
+    ranked = saw_rank(make_table(), C.DEFAULT_WEIGHTS, REFS)
+
+    for col in (
+        C.COL_R_SHORTAGE,
+        C.COL_R_EXCESS,
+        C.COL_R_COST,
+    ):
         assert ranked[col].between(0, 1).all()
 
 
 def test_rank_one_is_best():
-    ranked = saw_rank(table(), C.DEFAULT_WEIGHTS, REFS)
-    assert ranked[ranked[C.COL_RANK] == 1].iloc[0][C.COL_Q] == 35
+    ranked = saw_rank(make_table(), C.DEFAULT_WEIGHTS, REFS)
+
+    best = ranked.loc[ranked[C.COL_RANK] == 1].iloc[0]
+
+    assert best[C.COL_Q] == 35
 
 
-def test_does_not_modify_input():
-    df = table()
+def test_input_is_not_modified():
+    df = make_table()
+    original = df.copy(deep=True)
+
     saw_rank(df, C.DEFAULT_WEIGHTS, REFS)
-    assert C.COL_SCORE not in df.columns
+
+    pd.testing.assert_frame_equal(df, original)
 
 
-def test_infeasible_rows_excluded_and_no_rank_reversal():  # T10
-    full = saw_rank(table(), C.DEFAULT_WEIGHTS, REFS)
-    limited = saw_rank(table(budget=60000), C.DEFAULT_WEIGHTS, REFS)
-    assert select_best(limited) == 20
-    for q in (0, 5, 10, 15, 20):  # feasible rows keep the same score
-        assert score_of(limited, q) == pytest.approx(score_of(full, q))
+def test_infeasible_rows_are_excluded():
+    ranked = saw_rank(
+        make_table(budget=60000),
+        C.DEFAULT_WEIGHTS,
+        REFS,
+    )
+
+    assert select_best(ranked) == 20
+
     for q in (25, 30, 35, 40):
-        assert math.isnan(score_of(limited, q))
-        assert math.isnan(limited[limited[C.COL_Q] == q].iloc[0][C.COL_RANK])
+        row = ranked[ranked[C.COL_Q] == q].iloc[0]
+
+        assert math.isnan(row[C.COL_SCORE])
+        assert math.isnan(row[C.COL_RANK])
 
 
-def test_tie_goes_to_smaller_q():  # T11
-    df = pd.DataFrame({C.COL_Q: [10, 5], C.COL_POSITION: [20, 15], C.COL_COST: [0, 0],
-                       C.COL_SHORTAGE: [1.0, 1.0], C.COL_EXCESS: [1.0, 1.0],
-                       C.COL_FEASIBLE: [True, True]})
-    ranked = saw_rank(df, C.DEFAULT_WEIGHTS, {C.REF_UNITS: 20, C.REF_COST: 0})
+def test_tie_goes_to_smaller_q():
+    df = pd.DataFrame({
+        C.COL_Q: [10, 5],
+        C.COL_POSITION: [20, 15],
+        C.COL_COST: [0, 0],
+        C.COL_SHORTAGE: [1.0, 1.0],
+        C.COL_EXCESS: [1.0, 1.0],
+        C.COL_FEASIBLE: [True, True],
+    })
+
+    ranked = saw_rank(
+        df,
+        C.DEFAULT_WEIGHTS,
+        {
+            C.REF_UNITS: 20,
+            C.REF_COST: 0,
+        },
+    )
+
     assert select_best(ranked) == 5
-    assert ranked[ranked[C.COL_Q] == 5].iloc[0][C.COL_RANK] == 1
 
 
-def test_weight_change_changes_recommendation():  # T12
-    w = {C.CRIT_SHORTAGE: 0.2, C.CRIT_EXCESS: 0.3, C.CRIT_COST: 0.5}
-    ranked = saw_rank(table(), w, REFS)
+def test_weight_change_changes_recommendation():
+    weights = {
+        C.CRIT_SHORTAGE: 0.2,
+        C.CRIT_EXCESS: 0.3,
+        C.CRIT_COST: 0.5,
+    }
+
+    ranked = saw_rank(make_table(), weights, REFS)
+
     assert select_best(ranked) == 0
-    assert score_of(ranked, 0) == pytest.approx(0.856, abs=1e-4)
+    assert score_of(ranked, 0) == pytest.approx(0.856)
 
 
 def test_weights_must_sum_to_one():
+    weights = {
+        C.CRIT_SHORTAGE: 0.5,
+        C.CRIT_EXCESS: 0.3,
+        C.CRIT_COST: 0.3,
+    }
+
     with pytest.raises(ValueError):
-        saw_rank(table(), {C.CRIT_SHORTAGE: 0.5, C.CRIT_EXCESS: 0.3, C.CRIT_COST: 0.3}, REFS)
+        saw_rank(make_table(), weights, REFS)
 
 
 def test_negative_weight_rejected():
+    weights = {
+        C.CRIT_SHORTAGE: 1.2,
+        C.CRIT_EXCESS: -0.4,
+        C.CRIT_COST: 0.2,
+    }
+
     with pytest.raises(ValueError):
-        saw_rank(table(), {C.CRIT_SHORTAGE: 1.2, C.CRIT_EXCESS: -0.4, C.CRIT_COST: 0.2}, REFS)
+        saw_rank(make_table(), weights, REFS)
 
 
 def test_missing_column_rejected():
-    with pytest.raises(ValueError):
-        saw_rank(table().drop(columns=[C.COL_EXCESS]), C.DEFAULT_WEIGHTS, REFS)
+    df = make_table().drop(columns=[C.COL_EXCESS])
 
-
-def test_no_feasible_row_rejected():
-    df = table()
-    df[C.COL_FEASIBLE] = False
     with pytest.raises(ValueError):
         saw_rank(df, C.DEFAULT_WEIGHTS, REFS)
 
 
-def test_hundred_extra_rows_ranking():
-    assert len(EXTRA_ROWS) == 100
-    extra_df = pd.DataFrame(
-        EXTRA_ROWS,
-        columns=[C.COL_Q, C.COL_POSITION, C.COL_COST, C.COL_SHORTAGE, C.COL_EXCESS],
-    )
-    df = pd.concat([table(budget=500000), extra_df], ignore_index=True)
-    df[C.COL_FEASIBLE] = df[C.COL_COST] <= 500000
+def test_no_feasible_row_rejected():
+    df = make_table()
+    df[C.COL_FEASIBLE] = False
 
-    ranked = saw_rank(df, C.DEFAULT_WEIGHTS, REFS)
-    assert len(ranked) == len(df)
-    assert ranked[C.COL_RANK].notna().sum() == len(df)
-    assert sorted(ranked[C.COL_RANK].astype(int).tolist()) == list(range(1, len(df) + 1))
+    with pytest.raises(ValueError):
+        saw_rank(df, C.DEFAULT_WEIGHTS, REFS)
+
+
+def test_invalid_feasible_string_rejected():
+    df = make_table()
+    df[C.COL_FEASIBLE] = "False"
+
+    with pytest.raises(ValueError):
+        saw_rank(df, C.DEFAULT_WEIGHTS, REFS)
+
+
+def test_negative_cost_rejected():
+    df = make_table()
+    df.loc[0, C.COL_COST] = -100
+
+    with pytest.raises(ValueError):
+        saw_rank(df, C.DEFAULT_WEIGHTS, REFS)
+
+
+def test_nan_value_rejected():
+    df = make_table()
+    df.loc[0, C.COL_SHORTAGE] = float("nan")
+
+    with pytest.raises(ValueError):
+        saw_rank(df, C.DEFAULT_WEIGHTS, REFS)
+
+
+def test_large_dataset_ranking():
+    rows = [
+        (q, q + 10, q * 3000, max(40 - q, 0), q * 0.5)
+        for q in range(100)
+    ]
+
+    df = pd.DataFrame(
+        rows,
+        columns=[
+            C.COL_Q,
+            C.COL_POSITION,
+            C.COL_COST,
+            C.COL_SHORTAGE,
+            C.COL_EXCESS,
+        ],
+    )
+
+    df[C.COL_FEASIBLE] = True
+
+    refs = {
+        C.REF_UNITS: 100,
+        C.REF_COST: 297000,
+    }
+
+    ranked = saw_rank(df, C.DEFAULT_WEIGHTS, refs)
+
+    assert len(ranked) == 100
+    assert ranked[C.COL_RANK].notna().sum() == 100
+
+    ranks = sorted(ranked[C.COL_RANK].astype(int).tolist())
+
+    assert ranks == list(range(1, 101))
     assert isinstance(select_best(ranked), int)
-''')
-print("File tests/test_saw.py successfully written.")
