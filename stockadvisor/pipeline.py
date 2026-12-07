@@ -29,7 +29,13 @@ Pseudocode (blueprint section 4.6):
     best   = saw_engine.select_best(ranked)
 """
 
-import config  # noqa: F401  (used once implemented)
+import bayesian_model
+import config
+import data_io
+import demand_model
+import explanations
+import inventory
+import saw_engine
 
 
 def recommend(product_input, params=None):
@@ -63,4 +69,97 @@ def recommend(product_input, params=None):
     Raises:
         ValueError: if validation fails; args[0] is the list of messages.
     """
-    raise NotImplementedError("Member 5: implement recommend")
+    errors = data_io.validate_inputs(product_input)
+    if errors:
+        raise ValueError(errors)
+
+    parameters = dict(config.DEFAULT_PARAMS)
+    if params is not None:
+        parameters.update(params)
+
+    sales = product_input["weekly_sales"]
+    baseline, latest = sales[:-1], sales[-1]
+    evidence = bayesian_model.classify_evidence(
+        baseline,
+        latest,
+        parameters["low_ratio"],
+        parameters["high_ratio"],
+    )
+    bayes = bayesian_model.posterior_high(
+        parameters["prior_high"],
+        evidence["class"],
+        parameters["likelihoods"],
+    )
+    demand = demand_model.demand_levels(baseline)
+    probabilities = demand_model.scenario_probs(bayes["posterior"])
+
+    pack_size = product_input.get("pack_size", config.DEFAULT_PACK_SIZE)
+    candidates = inventory.generate_candidates(
+        product_input["current_stock"],
+        demand["d_high"],
+        pack_size,
+    )
+    alternatives = inventory.evaluate_candidates(
+        candidates,
+        product_input["current_stock"],
+        product_input["unit_price"],
+        product_input["budget"],
+        demand,
+        probabilities,
+    )
+
+    maximum_order = max(candidates)
+    references = {
+        config.REF_UNITS: product_input["current_stock"] + maximum_order,
+        config.REF_COST: product_input["unit_price"] * maximum_order,
+    }
+    ranked = saw_engine.saw_rank(
+        alternatives,
+        parameters["weights"],
+        references,
+    )
+    recommended_q = saw_engine.select_best(ranked)
+    recommended_row = ranked.loc[
+        ranked[config.COL_Q] == recommended_q
+    ].iloc[0].to_dict()
+
+    warnings = []
+    if evidence.get("warning"):
+        warnings.append(evidence["warning"])
+    if demand["d_high"] == 0:
+        warnings.append("Demand history is zero; the recommendation is 0.")
+
+    if product_input["budget"] == 0:
+        warnings.append("The budget is zero; no purchase can be made.")
+    else:
+        without_budget = alternatives.copy()
+        without_budget[config.COL_FEASIBLE] = True
+        unrestricted = saw_engine.saw_rank(
+            without_budget,
+            parameters["weights"],
+            references,
+        )
+        unrestricted_q = saw_engine.select_best(unrestricted)
+        if unrestricted_q > recommended_q:
+            warnings.append(
+                f"Your budget limits the order; without the limit, "
+                f"the recommendation would be {unrestricted_q} units."
+            )
+
+    result = {
+        "product_name": product_input["product_name"],
+        "budget": product_input["budget"],
+        "evidence": evidence,
+        "bayes": bayes,
+        "demand": dict(demand, **{
+            "p_low": probabilities["low"],
+            "p_high": probabilities["high"],
+        }),
+        "table": ranked,
+        "recommended_q": recommended_q,
+        "recommended_row": recommended_row,
+        "warnings": warnings,
+        "assumptions": config.ASSUMPTIONS,
+    }
+    result["explanation"] = explanations.explain(result)
+    return result

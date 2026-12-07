@@ -1,28 +1,65 @@
-"""Plain-language explanation of a recommendation.
+"""Plain-language explanation of a recommendation."""
 
-Owner: Member 6. Tests: tests/test_explanations.py
-
-Reference note: Iris notebook cell 37 ends with the markdown "explanation????"
--- the explanation was never written. Every StockAdvisor recommendation must
-come with one.
-"""
+import config
 
 
 def explain(result):
-    """Turn the dict returned by pipeline.recommend() into 3-5 short sentences.
+    """Turn a recommendation result into short, verifiable sentences.
 
-    Must mention (with the real numbers):
-        1. last week's sales vs the usual (median) and the evidence class;
-        2. the posterior P(high demand) as a percentage;
-        3. the recommended quantity, the resulting stock position, expected
-           shortage, expected leftover (excess) and cost vs budget;
-        4. if a budget warning exists, that the budget limited the choice.
-
-    Example sentence:
-        "Last week (55) was 33% above your usual 41.5, so high demand is
-         likely (80%)."
-
-    NEVER raises: if a key is missing, return a generic sentence instead.
-    Returns: list[str]
+    The function is deliberately tolerant of incomplete result dictionaries so
+    the UI can still show a useful fallback instead of crashing.
     """
-    raise NotImplementedError("Member 6: implement explain")
+    try:
+        evidence = result["evidence"]
+        bayes = result["bayes"]
+        row = result["recommended_row"]
+        quantity = result["recommended_q"]
+
+        median_sales = float(evidence["baseline_median"])
+        latest = evidence["latest"]
+        ratio = evidence.get("ratio")
+        posterior = float(bayes["posterior"])
+        position = row[config.COL_POSITION]
+        shortage = float(row[config.COL_SHORTAGE])
+        excess = float(row[config.COL_EXCESS])
+        cost = float(row[config.COL_COST])
+        budget = float(result.get("budget", 0))
+
+        if ratio is None:
+            comparison = (
+                f"Penjualan minggu lalu ({latest}) dibandingkan dengan "
+                "baseline tanpa penjualan."
+            )
+        else:
+            change_percent = (float(ratio) - 1) * 100
+            comparison = (
+                f"Minggu lalu terjual {latest} unit, "
+                f"{abs(change_percent):.0f}% "
+                f"{'di atas' if change_percent >= 0 else 'di bawah'} "
+                f"penjualan biasanya ({median_sales:g}); buktinya "
+                f"{evidence['class']}."
+            )
+
+        sentences = [
+            comparison,
+            f"Peluang permintaan tinggi minggu depan adalah {posterior:.0%}.",
+            (
+                f"Rekomendasi: beli {quantity} unit, sehingga stok menjadi "
+                f"{position:g}; perkiraan kekurangan {shortage:.1f} unit dan "
+                f"sisa {excess:.1f} unit."
+            ),
+            (
+                f"Biaya pembelian Rp{cost:,.0f} dari anggaran "
+                f"Rp{budget:,.0f}."
+            ),
+        ]
+
+        if any("budget" in str(warning).lower()
+               for warning in result.get("warnings", [])):
+            sentences.append(
+                "Budget membatasi jumlah pembelian yang bisa dipilih."
+            )
+
+        return sentences[:5]
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return ["Penjelasan belum tersedia untuk hasil ini."]
