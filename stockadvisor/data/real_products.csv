@@ -1,0 +1,11 @@
+product_id,name,unit,unit_price,current_stock,pack_size,budget
+R1,Telur ayam,kg,28000,8,5,300000
+R2,Beras 5 kg,karung,65000,6,5,400000
+R3,Kopi sachet,renceng,12000,15,10,200000
+R4,Sabun mandi,batang,4000,20,10,100000
+R5,Teh celup,kotak,9000,12,5,120000
+R6,Susu kental manis,kaleng,12000,30,5,250000
+R7,Air mineral 600 ml,botol,3500,24,12,150000
+R8,Deterjen sachet,renceng,9000,5,5,90000
+R9,Kecap manis,botol,15000,10,5,120000
+R10,Tepung terigu 1 kg,kg,12000,4,5,150000
