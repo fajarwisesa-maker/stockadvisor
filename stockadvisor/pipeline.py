@@ -69,97 +69,138 @@ def recommend(product_input, params=None):
     Raises:
         ValueError: if validation fails; args[0] is the list of messages.
     """
+    # Pattern from Context_Based_QA_Chatbot_ cell 5 (wrapper returning dict)
+    # and NLP_Classification cell 12 (explicit named steps in fixed order).
+    p = dict(config.DEFAULT_PARAMS, **(params or {}))
+
+    # 1) Validate inputs (M1)
     errors = data_io.validate_inputs(product_input)
     if errors:
         raise ValueError(errors)
 
-    parameters = dict(config.DEFAULT_PARAMS)
-    if params is not None:
-        parameters.update(params)
-
-    sales = product_input["weekly_sales"]
+    product_name = str(product_input["product_name"])
+    sales = list(product_input["weekly_sales"])
     baseline, latest = sales[:-1], sales[-1]
-    evidence = bayesian_model.classify_evidence(
-        baseline,
-        latest,
-        parameters["low_ratio"],
-        parameters["high_ratio"],
+    stock = int(product_input["current_stock"])
+    price = float(product_input["unit_price"])
+    budget = float(product_input["budget"])
+    pack_size = int(product_input.get("pack_size", config.DEFAULT_PACK_SIZE))
+
+    # 2) Evidence classification & Bayesian update (M2)
+    ev = bayesian_model.classify_evidence(
+        baseline, latest, p["low_ratio"], p["high_ratio"]
     )
     bayes = bayesian_model.posterior_high(
-        parameters["prior_high"],
-        evidence["class"],
-        parameters["likelihoods"],
-    )
-    demand = demand_model.demand_levels(baseline)
-    probabilities = demand_model.scenario_probs(bayes["posterior"])
-
-    pack_size = product_input.get("pack_size", config.DEFAULT_PACK_SIZE)
-    candidates = inventory.generate_candidates(
-        product_input["current_stock"],
-        demand["d_high"],
-        pack_size,
-    )
-    alternatives = inventory.evaluate_candidates(
-        candidates,
-        product_input["current_stock"],
-        product_input["unit_price"],
-        product_input["budget"],
-        demand,
-        probabilities,
+        p["prior_high"], ev["class"], p["likelihoods"]
     )
 
-    maximum_order = max(candidates)
-    references = {
-        config.REF_UNITS: product_input["current_stock"] + maximum_order,
-        config.REF_COST: product_input["unit_price"] * maximum_order,
+    # 3) Two-point demand scenario (M3)
+    levels = demand_model.demand_levels(baseline)
+    probs = demand_model.scenario_probs(bayes["posterior"])
+    demand = {
+        "median": levels["median"],
+        "d_low": levels["d_low"],
+        "d_high": levels["d_high"],
+        "p_low": probs[config.STATE_LOW],
+        "p_high": probs[config.STATE_HIGH],
     }
-    ranked = saw_engine.saw_rank(
-        alternatives,
-        parameters["weights"],
-        references,
+
+    # 4) Candidate quantities & inventory evaluation (M3)
+    candidates = inventory.generate_candidates(stock, levels["d_high"], pack_size)
+    table = inventory.evaluate_candidates(
+        candidates, stock, price, budget, levels, probs
     )
-    recommended_q = saw_engine.select_best(ranked)
-    recommended_row = ranked.loc[
-        ranked[config.COL_Q] == recommended_q
-    ].iloc[0].to_dict()
+
+    # 5) SAW ranking & selection (M4)
+    q_max = max(candidates)
+    refs = {
+        config.REF_UNITS: stock + q_max,
+        config.REF_COST: price * q_max,
+    }
+    ranked = saw_engine.saw_rank(table, p["weights"], refs)
+    recommended_q = int(saw_engine.select_best(ranked))
+    recommended_row = (
+        ranked.loc[ranked[config.COL_Q] == recommended_q].iloc[0].to_dict()
+    )
+
+    # 6) Check unconstrained optimum (all rows feasible) to detect budget limit
+    unconstrained = table.copy()
+    unconstrained[config.COL_FEASIBLE] = True
+    unconstrained_ranked = saw_engine.saw_rank(unconstrained, p["weights"], refs)
+    unconstrained_q = int(saw_engine.select_best(unconstrained_ranked))
 
     warnings = []
-    if evidence.get("warning"):
-        warnings.append(evidence["warning"])
+    if ev.get("warning"):
+        warnings.append(ev["warning"])
+        
     if demand["d_high"] == 0:
         warnings.append("Demand history is zero; the recommendation is 0.")
 
-    if product_input["budget"] == 0:
-        warnings.append("The budget is zero; no purchase can be made.")
-    else:
-        without_budget = alternatives.copy()
-        without_budget[config.COL_FEASIBLE] = True
-        unrestricted = saw_engine.saw_rank(
-            without_budget,
-            parameters["weights"],
-            references,
-        )
-        unrestricted_q = saw_engine.select_best(unrestricted)
-        if unrestricted_q > recommended_q:
+    if budget == 0:
+        if unconstrained_q > 0:
             warnings.append(
-                f"Your budget limits the order; without the limit, "
-                f"the recommendation would be {unrestricted_q} units."
+                f"Budget is Rp0, so no units can be ordered "
+                f"(without the budget limit we would suggest {unconstrained_q} units)."
             )
+        else:
+            warnings.append("Budget is Rp0, so no units can be ordered.")
+    elif unconstrained_q > recommended_q:
+        warnings.append(
+            f"Your budget limits the order: without it we would suggest {unconstrained_q} units."
+        )
+
+    # Precomputed display terms so app.py never performs math formulas itself
+    prior_high = float(bayes["prior"])
+    prior_low = 1.0 - prior_high
+    bayes_formula = {
+        "prior_high": prior_high,
+        "prior_low": prior_low,
+        "lik_high": float(bayes["lik_high"]),
+        "lik_low": float(bayes["lik_low"]),
+        "num_high": float(bayes["lik_high"]) * prior_high,
+        "num_low": float(bayes["lik_low"]) * prior_low,
+        "p_evidence": float(bayes["p_evidence"]),
+        "posterior": float(bayes["posterior"]),
+    }
 
     result = {
-        "product_name": product_input["product_name"],
-        "budget": product_input["budget"],
-        "evidence": evidence,
+        "product_name": product_name,
+        "budget": budget,
+        "evidence": ev,
         "bayes": bayes,
-        "demand": dict(demand, **{
-            "p_low": probabilities["low"],
-            "p_high": probabilities["high"],
-        }),
+        "demand": demand,
         "table": ranked,
         "recommended_q": recommended_q,
         "recommended_row": recommended_row,
+        "explanation": [],
         "warnings": warnings,
-        "assumptions": config.ASSUMPTIONS,
+        "assumptions": list(config.ASSUMPTIONS),
+        "input": {
+            "product_name": product_name,
+            "weekly_sales": sales,
+            "current_stock": stock,
+            "unit_price": price,
+            "budget": budget,
+            "pack_size": pack_size,
+        },
+        "params": {
+            "prior_high": float(p["prior_high"]),
+            "low_ratio": float(p["low_ratio"]),
+            "high_ratio": float(p["high_ratio"]),
+            "likelihoods": p["likelihoods"],
+            "weights": dict(p["weights"]),
+        },
+        "refs": refs,
+        "bayes_formula": bayes_formula,
+        "unconstrained_q": unconstrained_q,
     }
-    result["explanation"] = explanations.explain(result)
+
+    # 7) Plain-language explanation (M6)
+    try:
+        result["explanation"] = explanations.explain(result)
+    except NotImplementedError:
+        result["explanation"] = [
+            "Plain-language explanation is pending Member 6's implementation in explanations.py."
+        ]
+
     return result
