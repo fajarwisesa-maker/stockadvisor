@@ -1,4 +1,3 @@
-
 import math
 import numbers
 
@@ -111,7 +110,7 @@ def _validate_saw_inputs(df, weights, refs):
     for value in df[config.COL_FEASIBLE]:
         if pd.isna(value):
             feasible_values.append(False)
-        elif isinstance(value, bool) or type(value).__name__ == "bool_":
+        elif isinstance(value, bool) or type(value).__name__ in ("bool_", "bool"):
             feasible_values.append(bool(value))
         else:
             raise ValueError("Feasibility column must contain boolean values.")
@@ -170,7 +169,7 @@ def _assign_ranks(out, tolerance):
     return out
 
 
-def saw_rank(df, weights=None, refs=None):
+def saw_rank(df, weights=None, refs=None, tie_tolerance=None):
     """
     Calculate SAW preference scores and rank feasible alternatives.
 
@@ -180,6 +179,9 @@ def saw_rank(df, weights=None, refs=None):
 
     if weights is None:
         weights = config.DEFAULT_WEIGHTS
+
+    if tie_tolerance is None:
+        tie_tolerance = config.TIE_TOLERANCE
 
     units_ref, cost_ref, feasible_mask = _validate_saw_inputs(
         df, weights, refs
@@ -222,9 +224,7 @@ def saw_rank(df, weights=None, refs=None):
 
     out[config.COL_RANK] = float("nan")
 
-    tolerance = config.TIE_TOLERANCE
-
-    out = _assign_ranks(out, tolerance)
+    out = _assign_ranks(out, tie_tolerance)
 
     return out
 
