@@ -4,7 +4,7 @@ Restock advice for small Indonesian shops (warung). StockAdvisor combines **Baye
 
 Full design, maths, team plan and timeline: [`../docs/StockAdvisor_Blueprint.md`](../docs/StockAdvisor_Blueprint.md).
 
-> **Status: skeleton.** The module files have the agreed function signatures and docstrings and raise `NotImplementedError`. Each member implements their own module until the tests pass.
+> **Status: demo-ready.** Run the Streamlit app to try the sample products, edit inputs, inspect the Bayes and SAW steps, and download the alternatives table. The probabilities, weights, and sample data are illustrative; a correct calculation is not a guarantee of real-world forecast accuracy.
 
 ## Setup
 ```
@@ -13,6 +13,15 @@ python -m pytest          # run from this folder
 streamlit run app.py      # run from this folder
 ```
 In Google Colab: upload the folder, `%cd stockadvisor`, then `!python -m pytest`.
+
+## Demo walkthrough
+1. Start the app with `streamlit run app.py`.
+2. Click **Demo utama** to calculate the worked example (last week 55 → buy 35).
+3. Click **Bukti rendah** to change last week to 28 and compare the recommendation.
+4. Click **Demo budget Rp60.000** to see how the budget constraint changes the result.
+5. Open **Alternatif & SAW** to inspect all candidate quantities and download the CSV.
+
+The sample-product selector loads P1–P3 from `data/`; all loaded values remain editable. Choose **Input sendiri** to enter a product manually.
 
 ## Files and owners
 | File | Owner | What it does |
