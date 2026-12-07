@@ -27,29 +27,29 @@ def explain(result):
 
         if ratio is None:
             comparison = (
-                f"Penjualan minggu lalu ({latest}) dibandingkan dengan "
-                "baseline tanpa penjualan."
+                f"Last week's sales ({latest}) are being compared with a "
+                "baseline that has no recorded sales."
             )
         else:
             change_percent = (float(ratio) - 1) * 100
             comparison = (
-                f"Minggu lalu terjual {latest} unit, "
+                f"Last week, {latest} units were sold, "
                 f"{abs(change_percent):.0f}% "
-                f"{'di atas' if change_percent >= 0 else 'di bawah'} "
-                f"penjualan biasanya ({median_sales:g}); buktinya "
+                f"{'above' if change_percent >= 0 else 'below'} the usual "
+                f"sales level ({median_sales:g}); the evidence is "
                 f"{evidence['class']}."
             )
 
         sentences = [
             comparison,
-            f"Peluang permintaan tinggi minggu depan adalah {posterior:.0%}.",
+            f"The probability of high demand next week is {posterior:.0%}.",
             (
-                f"Rekomendasi: beli {quantity} unit, sehingga stok menjadi "
-                f"{position:g}; perkiraan kekurangan {shortage:.1f} unit dan "
-                f"sisa {excess:.1f} unit."
+                f"Recommendation: buy {quantity} units, bringing stock to "
+                f"{position:g}; expected shortage is {shortage:.1f} units "
+                f"and expected excess is {excess:.1f} units."
             ),
             (
-                f"Biaya pembelian Rp{cost:,.0f} dari anggaran "
+                f"The purchase costs Rp{cost:,.0f} from a budget of "
                 f"Rp{budget:,.0f}."
             ),
         ]
@@ -57,9 +57,9 @@ def explain(result):
         if any("budget" in str(warning).lower()
                for warning in result.get("warnings", [])):
             sentences.append(
-                "Budget membatasi jumlah pembelian yang bisa dipilih."
+                "The budget limits the order quantity available."
             )
 
         return sentences[:5]
     except (KeyError, TypeError, ValueError, OverflowError):
-        return ["Penjelasan belum tersedia untuk hasil ini."]
+        return ["An explanation is not available for this result."]

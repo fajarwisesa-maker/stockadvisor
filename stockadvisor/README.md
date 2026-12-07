@@ -16,12 +16,12 @@ In Google Colab: upload the folder, `%cd stockadvisor`, then `!python -m pytest`
 
 ## Demo walkthrough
 1. Start the app with `streamlit run app.py`.
-2. Click **Demo utama** to calculate the worked example (last week 55 → buy 35).
-3. Click **Bukti rendah** to change last week to 28 and compare the recommendation.
-4. Click **Demo budget Rp60.000** to see how the budget constraint changes the result.
-5. Open **Alternatif & SAW** to inspect all candidate quantities and download the CSV.
+2. Click **Main demo** to calculate the worked example (last week 55 → buy 35).
+3. Click **Low evidence** to change last week's sales to 28 and compare the recommendation.
+4. Click **Rp60,000 budget demo** to see how the budget constraint changes the result.
+5. Open **Alternatives & SAW** to inspect all candidate quantities and download the CSV.
 
-The sample-product selector loads P1–P3 from `data/`; all loaded values remain editable. Choose **Input sendiri** to enter a product manually.
+The sample-product selector loads P1–P3 from `data/`; all loaded values remain editable. Choose **Manual input** to enter a product yourself.
 
 ## Files and owners
 | File | Owner | What it does |
@@ -47,9 +47,9 @@ The sample-product selector loads P1–P3 from `data/`; all loaded values remain
 ## Expected results on the sample data (checked against a reference implementation)
 | Product | Evidence | P(high) | D_L / D_H | Recommended | Note |
 |---|---|---|---|---|---|
-| P1 Mi instan | high | 0.80 | 34 / 49 | **35** | Worked example (blueprint §4.5) |
-| P2 Minyak goreng 1 L | normal | 0.46 | 12 / 15 | **0** | Stock (25) already covers high demand |
-| P3 Gula pasir 1 kg | high | 0.80 | 22 / 27 | **10** | Budget-bound: without the budget limit it would be 25 |
+| P1 Instant noodles | high | 0.80 | 34 / 49 | **35** | Worked example (blueprint §4.5) |
+| P2 Cooking oil 1 L | normal | 0.46 | 12 / 15 | **0** | Stock (25) already covers high demand |
+| P3 Granulated sugar 1 kg | high | 0.80 | 22 / 27 | **10** | Budget-bound: without the budget limit it would be 25 |
 
 ## Assumptions (also shown in the app)
 All values in `config.py` marked ASSUMPTION are illustrative team choices, **not** measured facts: evidence thresholds, likelihood table, prior, SAW weights, pack size, zero lead time, lost sales. The sample data is synthetic. Because the maths is correct, the calculations can be trusted, but that does not prove the probabilities are accurate for a real shop.
