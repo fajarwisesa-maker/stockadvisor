@@ -1,6 +1,6 @@
 # StockAdvisor — Final Project AI Agent
 
-👉 **Anggota baru: baca [`docs/MULAI_DI_SINI.md`](docs/MULAI_DI_SINI.md) dulu.**
+👉 Start here [`docs/MULAI_DI_SINI.md`](docs/MULAI_DI_SINI.md) dulu.**
 
 | Dokumen | Untuk apa |
 |---|---|
