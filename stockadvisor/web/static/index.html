@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StockAdvisor · Saran belanja stok warung</title>
+<meta name="description" content="Saran berapa unit yang dibeli ke grosir minggu ini, dengan Bayes dan SAW.">
+<meta name="theme-color" content="#F2F3F8">
+<link rel="preload" href="/static/fonts/barlow-condensed-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 9a3 3 0 0 1 3-3h20a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z' fill='%231B2A6B'/%3E%3Ccircle cx='9' cy='16' r='2.2' fill='%23FBFBF8'/%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#hitung">Lewati ke isian</a>
+
+<header class="rail">
+  <div class="rail__inner">
+    <a class="brand" href="#hitung" aria-label="StockAdvisor, ke bagian Hitung">
+      <svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 9a3 3 0 0 1 3-3h20a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z"/><circle cx="9" cy="16" r="2.2"/></svg>
+      <span>StockAdvisor</span>
+    </a>
+    <nav class="nav" aria-label="Bagian halaman">
+      <a class="nav__pill" href="#hitung">Hitung</a>
+      <a class="nav__pill" href="#cara-kerja">Cara kerja</a>
+    </nav>
+    <div class="lang" role="group" aria-label="Bahasa">
+      <button type="button" class="lang__btn" data-lang="id" aria-pressed="true" lang="id" title="Bahasa Indonesia">ID</button>
+      <button type="button" class="lang__btn" data-lang="en" aria-pressed="false" lang="en" title="English">EN</button>
+    </div>
+    <button type="button" class="btn btn--rail" data-demo>Coba contoh</button>
+  </div>
+</header>
+
+<main>
+  <section id="hitung" class="work" aria-labelledby="hitung-title">
+    <div class="work__intro">
+      <h1 id="hitung-title">Berapa yang dibeli ke grosir minggu ini?</h1>
+      <p class="lede">Isi data satu produk. StockAdvisor menyarankan jumlah belanja yang masuk budget, lengkap dengan alasannya.</p>
+      <a class="intro-link" href="#cara-kerja">Bagaimana cara kerjanya?</a>
+    </div>
+
+    <div class="work__main">
+    <form id="form" class="work__form" novalidate>
+      <fieldset class="group">
+        <legend class="group__title">Produk</legend>
+        <div id="chips" class="chips"></div>
+      </fieldset>
+
+      <div class="card">
+        <h2 class="card__title">Data toko</h2>
+        <div class="fields">
+          <div class="field field--wide">
+            <label for="f-name">Nama produk</label>
+            <input id="f-name" autocomplete="off" aria-describedby="err-product_name">
+            <p class="err" id="err-product_name" data-error="product_name" hidden></p>
+          </div>
+
+          <div class="field">
+            <label for="f-stock">Stok sekarang <span class="unit" data-unit>unit</span></label>
+            <div class="stepper">
+              <button type="button" class="stepper__btn" data-step="-1" data-target="#f-stock" aria-label="Kurangi stok 1">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+              </button>
+              <input id="f-stock" class="num" inputmode="numeric" min="0" autocomplete="off" aria-describedby="err-current_stock">
+              <button type="button" class="stepper__btn" data-step="1" data-target="#f-stock" aria-label="Tambah stok 1">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+              </button>
+            </div>
+            <p class="err" id="err-current_stock" data-error="current_stock" hidden></p>
+          </div>
+
+          <div class="field">
+            <label for="f-pack">Kelipatan beli</label>
+            <div class="stepper">
+              <button type="button" class="stepper__btn" data-step="-1" data-target="#f-pack" aria-label="Kurangi kelipatan 1">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+              </button>
+              <input id="f-pack" class="num" inputmode="numeric" min="1" autocomplete="off" aria-describedby="err-pack_size hint-pack">
+              <button type="button" class="stepper__btn" data-step="1" data-target="#f-pack" aria-label="Tambah kelipatan 1">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+              </button>
+            </div>
+            <p class="hint" id="hint-pack">Isi per pak atau kardus di grosir.</p>
+            <p class="err" id="err-pack_size" data-error="pack_size" hidden></p>
+          </div>
+
+          <div class="field">
+            <label for="f-price">Harga beli per <span data-unit>unit</span></label>
+            <div class="money"><span aria-hidden="true">Rp</span><input id="f-price" class="num" inputmode="numeric" autocomplete="off" data-money aria-describedby="err-unit_price"></div>
+            <p class="err" id="err-unit_price" data-error="unit_price" hidden></p>
+          </div>
+
+          <div class="field">
+            <label for="f-budget">Budget minggu ini</label>
+            <div class="money"><span aria-hidden="true">Rp</span><input id="f-budget" class="num" inputmode="numeric" autocomplete="off" data-money aria-describedby="err-budget"></div>
+            <p class="err" id="err-budget" data-error="budget" hidden></p>
+          </div>
+        </div>
+
+        <fieldset class="weeks-group">
+          <legend class="card__title">Penjualan 9 minggu terakhir</legend>
+          <p class="hint" id="hint-weeks">Dari minggu ke-1 sampai minggu lalu. Kotak paling kanan adalah minggu lalu, yang dipakai sebagai bukti.</p>
+          <div id="weeks" class="weeks"></div>
+          <p class="err" id="err-weekly_sales" data-error="weekly_sales" hidden></p>
+        </fieldset>
+      </div>
+
+      <details id="params" class="fold">
+        <summary class="fold__summary">
+          <span>Pengaturan lanjutan</span>
+          <svg class="icon fold__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </summary>
+        <div class="fold__body">
+          <p class="hint">Untuk mencoba asumsi lain. Bobot otomatis disesuaikan agar jumlahnya 100%.</p>
+          <div class="range">
+            <label for="p-prior">Tebakan awal minggu depan ramai</label>
+            <input type="range" id="p-prior" min="5" max="95" step="5">
+            <output id="p-prior-out" for="p-prior"></output>
+          </div>
+          <div class="range">
+            <label for="p-w-shortage">Bobot: hindari kehabisan</label>
+            <input type="range" id="p-w-shortage" min="0" max="100" step="5">
+            <output id="p-w-shortage-out" for="p-w-shortage"></output>
+          </div>
+          <div class="range">
+            <label for="p-w-excess">Bobot: hindari sisa stok</label>
+            <input type="range" id="p-w-excess" min="0" max="100" step="5">
+            <output id="p-w-excess-out" for="p-w-excess"></output>
+          </div>
+          <div class="range">
+            <label for="p-w-cost">Bobot: hemat uang</label>
+            <input type="range" id="p-w-cost" min="0" max="100" step="5">
+            <output id="p-w-cost-out" for="p-w-cost"></output>
+          </div>
+          <p class="err" data-error="weights" hidden></p>
+          <p class="err" data-error="prior_high" hidden></p>
+          <button type="button" class="btn btn--quiet" id="btn-reset-params">Kembalikan ke awal</button>
+        </div>
+      </details>
+
+      <p id="form-error" class="alert" role="alert" hidden></p>
+      <div class="calc-bar">
+        <button type="submit" id="btn-calc" class="btn btn--primary">
+          <span>Hitung saran belanja</span>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+    </form>
+
+    <section id="hasil" class="work__result" data-empty="true" aria-labelledby="result-title">
+      <div class="result-empty">
+        <p class="result-empty__label">BELI</p>
+        <p class="result-empty__q">?</p>
+        <p>Saran muncul di sini setelah kamu menekan <strong>Hitung saran belanja</strong>.</p>
+      </div>
+
+      <div class="result">
+        <div class="result__head">
+          <div class="price-label" id="price-label">
+            <span class="price-label__verb">Beli</span>
+            <span class="price-label__q"><span id="r-q">0</span></span>
+            <span class="price-label__unit" id="r-unit">unit</span>
+            <span class="price-label__price" id="r-cost">Rp0</span>
+          </div>
+          <div class="result__title">
+            <h2 id="result-title" tabindex="-1"><span id="result-title-text">Saran belanja</span> <span id="r-product"></span></h2>
+            <dl class="money-row">
+              <div><dt>Budget</dt><dd id="r-budget">Rp0</dd></div>
+              <div><dt>Sisa uang</dt><dd id="r-left">Rp0</dd></div>
+            </dl>
+          </div>
+        </div>
+
+        <div id="r-warnings" class="warnings" hidden></div>
+
+        <h3 class="sub">Kenapa segitu?</h3>
+        <ol id="r-reasons" class="reasons"></ol>
+
+        <div class="actions">
+          <button type="button" class="btn btn--line" id="btn-copy">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+            <span class="btn__label">Salin daftar</span>
+          </button>
+          <button type="button" class="btn btn--line" id="btn-print">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="7" rx="2"/><path d="M7 14h10v6H7z"/></svg>
+            <span class="btn__label">Cetak</span>
+          </button>
+        </div>
+
+        <button type="button" class="btn btn--line btn--math" id="btn-math" aria-controls="math">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M7 16V9M12 16V5M17 16v-4"/></svg>
+          <span class="btn__label">Lihat hitungannya</span>
+        </button>
+      </div>
+    </section>
+    </div>
+
+    <section id="hitungan" class="work__math" aria-label="Detail hitungan Bayes dan SAW" hidden>
+    <details class="fold fold--math" id="math">
+      <summary class="fold__summary">
+        <span>Lihat hitungannya</span>
+        <svg class="icon fold__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </summary>
+      <div class="fold__body math">
+        <section class="step">
+          <h4><span class="step__n">1</span>Bukti dari minggu lalu</h4>
+          <dl id="d-evidence" class="facts"></dl>
+          <p class="hint">Rasio di bawah 0,8 = sepi, di atas 1,2 = ramai, selain itu biasa.</p>
+        </section>
+        <section class="step">
+          <h4><span class="step__n">2</span>Bayes: peluang minggu depan ramai</h4>
+          <div id="d-bayes"></div>
+        </section>
+        <section class="step">
+          <h4><span class="step__n">3</span>Dua kemungkinan permintaan</h4>
+          <dl id="d-demand" class="facts"></dl>
+        </section>
+        <section class="step">
+          <h4><span class="step__n">4</span>Semua pilihan jumlah beli</h4>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Tabel pilihan jumlah beli">
+            <table id="d-table">
+              <thead><tr>
+                <th scope="col">Beli</th><th scope="col">Stok jadi</th><th scope="col">Biaya</th>
+                <th scope="col">Kurang</th><th scope="col">Sisa</th><th scope="col">Budget</th>
+                <th scope="col">Skor</th><th scope="col">Urutan</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="hint"><span class="mark mark--ok" aria-hidden="true"></span> masuk budget · <span class="mark mark--no" aria-hidden="true"></span> lewat budget, tidak dinilai</p>
+        </section>
+        <section class="step">
+          <h4><span class="step__n">5</span>SAW: skor tiap pilihan</h4>
+          <p class="hint">Skor = 50% hindari kehabisan + 30% hindari sisa + 20% hemat uang (bobot awal).</p>
+          <div id="d-saw" class="chart"></div>
+          <button type="button" class="btn btn--line" id="btn-csv">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+            <span class="btn__label">Unduh tabel (CSV)</span>
+          </button>
+        </section>
+      </div>
+    </details>
+    </section>
+  </section>
+
+  <section id="cara-kerja" class="how" aria-labelledby="how-title">
+    <h2 id="how-title">Cara kerja</h2>
+    <p class="lede">Empat langkah, semuanya bisa dihitung dengan tangan. Tidak ada AI chat yang mengambil keputusan.</p>
+    <div class="tabs" role="tablist" aria-label="Langkah cara kerja">
+      <button role="tab" id="tab-1" aria-controls="how-1" aria-selected="true" tabindex="0">Catat penjualan</button>
+      <button role="tab" id="tab-2" aria-controls="how-2" aria-selected="false" tabindex="-1">Tebak minggu depan</button>
+      <button role="tab" id="tab-3" aria-controls="how-3" aria-selected="false" tabindex="-1">Hitung tiap pilihan</button>
+      <button role="tab" id="tab-4" aria-controls="how-4" aria-selected="false" tabindex="-1">Pilih yang terbaik</button>
+    </div>
+    <div class="panel" role="tabpanel" id="how-1" aria-labelledby="tab-1" tabindex="0">
+      <h3>Bandingkan minggu lalu dengan biasanya</h3>
+      <p>Penjualan minggu-minggu sebelumnya diambil nilai tengahnya (median). Minggu lalu lalu dibandingkan: jauh di atas berarti ramai, jauh di bawah berarti sepi.</p>
+      <p class="panel__live" id="how-1-live">Tekan <strong>Coba contoh</strong> untuk melihat angkanya.</p>
+    </div>
+    <div class="panel" role="tabpanel" id="how-2" aria-labelledby="tab-2" tabindex="0" hidden>
+      <h3>Teorema Bayes memperbarui tebakan</h3>
+      <p>Mulai dari tebakan 50:50 bahwa minggu depan ramai. Bukti minggu lalu memperbarui tebakan itu dengan tabel peluang yang ditetapkan tim (asumsi ilustrasi).</p>
+      <p class="panel__live" id="how-2-live">Tekan <strong>Coba contoh</strong> untuk melihat angkanya.</p>
+    </div>
+    <div class="panel" role="tabpanel" id="how-3" aria-labelledby="tab-3" tabindex="0" hidden>
+      <h3>Untung-rugi setiap jumlah beli</h3>
+      <p>Dari riwayat toko sendiri diambil dua kemungkinan kebutuhan: kalau sepi dan kalau ramai. Untuk beli 0, 5, 10 dan seterusnya dihitung biaya, perkiraan kekurangan, dan perkiraan sisa stok.</p>
+      <p class="panel__live" id="how-3-live">Tekan <strong>Coba contoh</strong> untuk melihat angkanya.</p>
+    </div>
+    <div class="panel" role="tabpanel" id="how-4" aria-labelledby="tab-4" tabindex="0" hidden>
+      <h3>SAW memberi skor, budget jadi syarat</h3>
+      <p>Pilihan yang melewati budget langsung gugur. Sisanya diberi skor dari tiga hal: hindari kehabisan, hindari sisa, dan hemat uang. Skor tertinggi menang; kalau seri, pilih yang lebih sedikit.</p>
+      <p class="panel__live" id="how-4-live">Tekan <strong>Coba contoh</strong> untuk melihat angkanya.</p>
+    </div>
+
+    <div class="limits">
+      <h3>Asumsi dan batasan</h3>
+      <ul id="assumptions"></ul>
+      <p class="hint">Data contoh (Mi instan, Minyak goreng, Gula) adalah data sintetis untuk belajar, bukan data pasar.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>StockAdvisor · alat bantu belajar, proyek mata kuliah AI. Periksa kondisi toko sebelum mengikuti saran.</p>
+</footer>
+
+<p id="live" class="sr" aria-live="polite"></p>
+<div id="toast" class="toast" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span id="toast-text"></span></div>
+<script src="/static/i18n.js" defer></script>
+<script src="/static/app.js" defer></script>
+</body>
+</html>
